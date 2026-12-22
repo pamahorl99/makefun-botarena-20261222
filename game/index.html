@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<style>
+  :root{--bg:#0b1020;--panel:#141b33;--panel2:#1a2342;--ink:#f2f5ff;--muted:#a9b4d6;--amber:#ffb02e;--teal:#2ee6c8;--pink:#ff5d8f;--line:#2a3560}
+  *{box-sizing:border-box} body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#24306b,var(--bg));color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .logo{font-size:30px;font-weight:900;letter-spacing:1px}.logo span{color:var(--amber)}
+  .tag{color:var(--muted);font-size:13px}
+  nav{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  nav button{background:var(--panel);color:var(--muted);border:1px solid var(--line);padding:9px 15px;border-radius:999px;font-weight:700;cursor:pointer;font-size:14px}
+  nav button.on{background:var(--amber);color:#1a1200;border-color:var(--amber)}
+  main{max-width:1240px;margin:0 auto;padding:16px 20px 40px}
+  section{display:none} section.on{display:block}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;flex-direction:column;gap:5px;font-weight:700}
+  select,input,textarea{background:#0d1430;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px}
+  button.act{background:var(--teal);color:#03251f;border:0;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:15px}
+  button.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;font-size:15px}
+  .banner{display:flex;gap:26px;align-items:baseline;flex-wrap:wrap;margin:14px 2px 6px}
+  .banner .seed{font-size:52px;font-weight:900}.banner .seed b{color:var(--amber)}
+  .banner .hash{font-size:44px;font-weight:800;font-family:ui-monospace,Menlo,monospace;color:var(--teal)}
+  .banner .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);display:block}
+  .duel{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;margin-top:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:24px}.seat{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:800}
+  .score{font-size:64px;font-weight:900;line-height:1}.capbar{height:16px;background:#0d1430;border-radius:99px;overflow:hidden;margin:8px 0 4px}
+  .capfill{height:100%;background:linear-gradient(90deg,var(--teal),var(--amber))}
+  .bid{font-size:40px;font-weight:900}.win{outline:3px solid var(--amber)}
+  .order{text-align:center}.order .big{font-size:34px;font-weight:900}
+  .why{font-size:18px;background:#0d1430;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;line-height:1.4}
+  .progress{height:10px;background:#0d1430;border-radius:99px;overflow:hidden;margin:14px 0}.progress div{height:100%;background:var(--amber)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)} th{color:var(--muted);text-transform:uppercase;font-size:12px;letter-spacing:.08em}
+  tr.cur td{background:#2a2f14} .num{text-align:right;font-variant-numeric:tabular-nums}
+  h2{font-size:28px;margin:18px 0 8px} p.note{color:var(--muted);line-height:1.5}
+  pre{background:#0d1430;border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-size:14.5px;line-height:1.55}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px} textarea{width:100%;min-height:130px;font-family:ui-monospace,monospace;font-size:12px}
+  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--muted)}
+  input[type=range]{width:100%;accent-color:var(--amber)}
+  @media(max-width:820px){.duel,.grid2{grid-template-columns:1fr}.banner .seed{font-size:36px}.banner .hash{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="logo">BOT<span>ARENA</span></div><div class="tag">Sealed-bid delivery duels · deterministic replays · Seat A wins equal bids</div></div>
+  <nav id="tabs">
+    <button data-tab="arena" class="on">Arena</button><button data-tab="replay">Replay</button>
+    <button data-tab="board">Leaderboard</button><button data-tab="compare">Version comparison</button>
+    <button data-tab="dev">Developer</button>
+  </nav>
+</header>
+<main>
+  <section id="tab-arena" class="on">
+    <div class="controls">
+      <label>Bot A<select id="arenaA"></select></label>
+      <label>Bot B<select id="arenaB"></select></label>
+      <label>Seed<input id="arenaSeed" value="42" size="8"></label>
+      <button class="act" id="arenaNew">New duel</button>
+      <button class="ghost" id="arenaBack">◀ Step back</button>
+      <button class="act" id="arenaPlay">▶ Play</button>
+      <button class="ghost" id="arenaFwd">Step forward ▶</button>
+      <label>Speed<select id="arenaSpeed"><option value="900">Slow</option><option value="450" selected>Normal</option><option value="150">Fast</option></select></label>
+    </div>
+    <div class="banner"><div><span class="lbl">Seed</span><span class="seed" id="arenaSeedBig"></span></div>
+      <div><span class="lbl">Duel-log hash</span><span class="hash" id="arenaHash"></span></div>
+      <div class="pill" id="arenaStatus"></div></div>
+    <div class="progress"><div id="arenaProg"></div></div>
+    <div class="duel" id="arenaDuel"></div>
+    <h2>Order log</h2><div id="arenaLog"></div>
+  </section>
+
+  <section id="tab-replay">
+    <div class="controls">
+      <label>Bot A<select id="replayA"></select></label>
+      <label>Bot B<select id="replayB"></select></label>
+      <label>Seed<input id="replaySeed" value="42" size="8"></label>
+      <button class="act" id="replayLoad">Open replay from seed</button>
+      <button class="ghost" id="replayPrev">◀ Previous order</button>
+      <button class="ghost" id="replayNext">Next order ▶</button>
+    </div>
+    <div class="banner"><div><span class="lbl">Replay seed</span><span class="seed" id="replaySeedBig"></span></div>
+      <div><span class="lbl">Log hash</span><span class="hash" id="replayHash"></span></div>
+      <div class="pill" id="replayStatus"></div></div>
+    <input type="range" id="replaySlider" min="0" max="59" value="0" aria-label="Replay order">
+    <div class="duel" id="replayDuel"></div>
+    <h2>Every order — click one to inspect why it was won or lost</h2><div id="replayLog"></div>
+  </section>
+
+  <section id="tab-board">
+    <div class="controls">
+      <label>League base seed<input id="boardSeed" value="1000" size="8"></label>
+      <button class="act" id="boardRun">Run round-robin</button>
+      <span class="pill">Every ordered pair plays a full duel (30 orders, seats swapped, 24 capacity each leg) · 3 pts win · 1 pt draw</span>
+    </div>
+    <h2>Leaderboard</h2><div id="boardTable"></div>
+    <p class="note" id="boardNote"></p><div id="boardFixtures"></div>
+  </section>
+
+  <section id="tab-compare">
+    <div class="controls">
+      <label>Version X<select id="cmpX"></select></label>
+      <label>Version Y<select id="cmpY"></select></label>
+      <label>Opponent 1<select id="cmpO1"></select></label>
+      <label>Opponent 2<select id="cmpO2"></select></label>
+      <label>Opponent 3<select id="cmpO3"></select></label>
+      <label>Seeds (same for X and Y)<input id="cmpSeeds" value="7,8,9" size="10"></label>
+      <button class="act" id="cmpRun">Compare versions</button>
+    </div>
+    <div id="cmpSummary"></div>
+    <h2>Same opponents, same seeds</h2><div id="cmpTable"></div>
+    <h2>Orders where the result changed</h2><div id="cmpChanged"></div>
+  </section>
+
+  <section id="tab-dev">
+    <h2>Developer page — write a bot</h2>
+    <div class="grid2">
+      <div class="card"><h3>The bot interface</h3>
+<pre>// A bot is a JavaScript function/object:
+//   bid(state) -&gt; integer bid | null (pass)
+// state = {
+//   seed, playing (1|2), seat ('A'|'B'),
+//   orderIndex, ordersLeft,
+//   order: { size: 1..5, ceiling: 8..28 },
+//   cost,        // 3 points per capacity unit
+//   capacity,    // your remaining capacity (starts 24)
+//   score,       // your running score this playing
+//   random       // deterministic in [0,1) for this
+//                // seed + bot + order: replays exactly
+// }
+// Valid only if: integer, bid &gt; cost,
+// bid &lt;= ceiling, capacity &gt;= order.size.
+// Lowest valid bid wins, earns bid - cost.
+// Equal bids: Seat A has priority. No valid
+// bid: the order goes to nobody.
+export const myBot = {
+  id: 'my-bot', name: 'MyBot',
+  bid(state) {
+    if (state.capacity &lt; state.order.size) return null;
+    return Math.min(state.order.ceiling,
+                    state.cost + 2);
+  },
+};</pre>
+      <p class="note">To add a bot in code: put it in <b>game/src/bots.js</b> and add it to <b>BUILTIN_BOTS</b> — it then appears in the Arena, Replay, Leaderboard and comparison automatically. Or add one right here:</p>
+      <div class="controls">
+        <label>Name<input id="customName" value="Nova" size="10"></label>
+        <label>Margin % of headroom<input id="customMargin" type="number" value="35" min="1" max="95"></label>
+        <label>Reserve capacity<input id="customReserve" type="number" value="4" min="0" max="20"></label>
+        <button class="act" id="customAdd">Add bot</button>
+      </div><p class="note" id="customStatus"></p></div>
+      <div class="card"><h3>Export / import a duel log (JSON)</h3>
+        <p class="note">Export the current Arena duel as a full JSON log (seed, orders, both playings, every bid, totals, hash), or paste/import one to verify its hash and open it in Replay.</p>
+        <div class="controls"><button class="act" id="exportBtn">Export current duel</button>
+        <button class="ghost" id="downloadBtn">Download .json</button>
+        <label>Import file<input id="importFile" type="file" accept="application/json"></label></div>
+        <textarea id="logText" placeholder="Duel-log JSON appears / can be pasted here"></textarea>
+        <div class="controls"><button class="act" id="importBtn">Import &amp; verify hash</button><span class="pill" id="importStatus">No log imported yet</span></div>
+        <h3>Built-in bots</h3><div id="botList"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
